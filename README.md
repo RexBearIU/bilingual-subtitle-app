@@ -12,6 +12,9 @@ Zipformer), translates it via **OpenRouter**, and renders
   whatever you are watching or playing. Needs an API key and network access.
 - **Any source app.** Browser video/live streams, Discord, VLC, games — anything
   that plays through the Windows default output device.
+- **Optional cloud engine:** Gemini Live Translate does recognition and
+  translation in one stream, with no local model — at the cost of sending the
+  audio to Google ([ADR-0024](docs/DECISIONS.md)).
 - **Subtitle modes:** translate to `zh` / `ko` / `en`, or `none` (source text only).
 - **Per-process capture:** target a single app (e.g. a game) instead of all system audio.
 - **Copy a line:** every subtitle carries a copy button; the caption stays click-through.

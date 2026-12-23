@@ -102,7 +102,7 @@ export interface EngineStatus {
   /** Index into `translateProviders` currently in use. */
   translateActive: number;
   speechThreshold: number;   // VAD RMS threshold, linear 0–1 (~0.032 = −30 dBFS)
-  asrBackend: string;        // "whisper" | "sensevoice" | "zipformer-ko"
+  asrBackend: string;        // "whisper" | "sensevoice" | "zipformer-ko" | "gemini"
   whisperModel: string;      // "turbo" | "large"
   sensevoicePrecision: string; // "int8" | "fp32"
   captureTarget?: AudioProcess; // null / absent = system-wide loopback

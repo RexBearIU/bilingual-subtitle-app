@@ -29,6 +29,8 @@ tauri-plugin-log = "2"
 tauri-plugin-clipboard-manager = "2"
 rubato = "0.15"
 ureq = { version = "2", features = ["json"] }
+tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+base64 = "0.22"
 
 # Windows-only: WASAPI loopback capture (ADR-0002).
 [target.'cfg(target_os = "windows")'.dependencies]

@@ -19,4 +19,5 @@ pub struct AudioChunk {
     pub is_partial: bool,
 }
 
+pub mod gemini_live;
 pub mod http_client;

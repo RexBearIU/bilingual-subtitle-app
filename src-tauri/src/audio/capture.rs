@@ -61,9 +61,28 @@ pub fn start_loopback_capture(app: AppHandle, stop: Arc<AtomicBool>) {
         s.auto_context = String::new();
     });
 
-    // A missing API key must not take the whole pipeline down: ASR still runs
-    // and emits source-only subtitles, which is the same degraded mode we fall
-    // back to when an individual translation call fails.
+    // Gemini Live (ADR-0024) does ASR and translation in one WebSocket: the
+    // audio goes straight to it, and the chunker, ASR and translate workers
+    // are not started at all.
+    let gemini = state::read_state(&app, |s| s.asr_backend == "gemini").unwrap_or(false);
+    if gemini {
+        translate::refresh(&app);
+        match translate::google_key(&app) {
+            Some(key) => asr::gemini_live::start_gemini_worker(vad_rx, app.clone(), Arc::clone(&stop), key),
+            None => {
+                log::error!("gemini-live: no Google AI Studio key (add the aistudio provider, or set GEMINI_API_KEY)");
+                state::update_and_emit(&app, |s| {
+                    s.asr_status = "error".into();
+                    s.translation_status = "error".into();
+                    s.loopback_error = Some("Gemini Live 需要 Google AI Studio API key".into());
+                });
+                drop(vad_rx);
+            }
+        }
+        spawn_capture(app, stop, vad_tx, capture_pid, capture_name);
+        return;
+    }
+
     // Rebuild the provider list from settings + env before starting, in case
     // either changed since the last run. A missing key must not take the whole
     // pipeline down: ASR still runs and emits source-only subtitles, the same
@@ -101,6 +120,16 @@ pub fn start_loopback_capture(app: AppHandle, stop: Arc<AtomicBool>) {
         vad_rx, asr_tx, Arc::clone(&stop), speech_threshold, cut_request,
     );
 
+    spawn_capture(app, stop, vad_tx, capture_pid, capture_name);
+}
+
+fn spawn_capture(
+    app: AppHandle,
+    stop: Arc<AtomicBool>,
+    vad_tx: mpsc::Sender<Vec<f32>>,
+    capture_pid: u32,
+    capture_name: String,
+) {
     std::thread::Builder::new()
         .name("wasapi-loopback".into())
         .spawn(move || {
