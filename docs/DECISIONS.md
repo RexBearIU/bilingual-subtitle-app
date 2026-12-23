@@ -33,6 +33,7 @@ Reading the whole file is almost never the right move.
 | 0021 | `initial_prompt` disarms the no_speech filter | Why the 0.7 gate is weaker than it looks | Read before touching hallucination filtering |
 | 0022 | Context note derived from transcript | Why nobody has to type what the audio is about | Hand-typed notes removed entirely by 0023 |
 | 0023 | The derived note is the only note | Why the context field is gone from Settings | |
+| 0024 | Gemini Live Translate as an engine | A cloud engine that does ASR and translation in one stream | Opt-in; audio leaves the machine |
 
 ---
 
@@ -699,3 +700,56 @@ patch type and the IPC types.
   summary and a subtitle reading "This is a League of Legends match".
 - Nothing replaces the note for a session the summariser reads wrongly. That is
   accepted: a wrong summary costs one bad prompt, and the box cost the feature.
+
+---
+
+## ADR-0024 — Gemini Live Translate as an optional engine
+
+**Date:** 2026-12-24 · **Status:** Accepted · **Amends:** ADR-0011 ("ASR stays local")
+
+**Context.** `gemini-4-live-translate` takes a stream of 16 kHz PCM over one
+WebSocket and returns translated speech plus two transcripts: the source text
+(`inputTranscription`) and the translation (`outputTranscription`). That is the
+whole ASR → translate pipeline in one call, with no local model, no GPU and no
+Python sidecar. The cost is the one ADR-0011 deliberately did not pay: the
+audio itself leaves the machine.
+
+Measured with `bench/probe_gemini_live.py` on `bench/sample.wav` (casual Korean,
+60 s, target 繁中), because the docs leave the important parts unsaid:
+- Both transcripts arrive as **deltas**, about one per second, with no
+  `turnComplete` and no sentence boundaries. Silence sends empty deltas.
+- The translation trails the source text by ~0.4 s; the source text trails the
+  audio by ~1 s. End-to-end that is faster than whisper + a chat completion.
+- The two transcripts are not aligned. A source delta often already holds the
+  start of the next sentence when the translation of the current one ends.
+- Output is audio only (no text-only modality). Usage is 25 audio tokens per
+  second in and 25 out; the output audio is billed and thrown away.
+
+**Decision.** Add `gemini` as a fourth value of `asr_backend`, cycled in the
+same Settings button. When it is selected, capture feeds `asr/gemini_live.rs`
+directly and the chunker, the ASR sidecar, the translation worker and the
+summariser are not started. A `Segmenter` turns the deltas into subtitle
+lines: a line closes when the *translation* reaches sentence-final punctuation,
+source text past the source's own last sentence end carries into the next line,
+and 1.5 s of quiet, 10 s or 80 characters closes a line regardless.
+
+The key is the one already configured for a translation provider on
+`generativelanguage.googleapis.com` (the `aistudio` preset), else
+`GEMINI_API_KEY` / `TRANSLATE_AISTUDIO_API_KEY`. The model can be overridden with
+`GEMINI_LIVE_MODEL`.
+
+**Consequence.**
+- Whisper stays the default. Choosing Gemini is choosing to send audio to Google.
+- The target language is fixed at session setup, so a mode change closes the
+  session and opens a new one. Mode `none` still opens a translating session
+  and shows only the input transcript.
+- Same-language audio produces no translation (`echoTargetLanguage` is off),
+  so the source line is shown alone, closed by quiet.
+- The session opens lazily on the first audio and closes after 100 s without
+  any, ahead of the server's 120 s idle cutoff. `goAway` (sent before the
+  60-minute session limit) rotates to a new session.
+- The hallucination filters, source hint and context note do not apply on this
+  path; they exist for whisper.
+- Not yet benchmarked against the whisper path beyond one clip. Run the bench
+  before concluding either is better (see the memory note on eyeballing).
+

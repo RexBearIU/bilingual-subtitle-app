@@ -106,7 +106,7 @@ interface EngineStatus {
   translateProviders: ProviderInfo[]; // preference order; index 0 is tried first
   translateActive: number;    // index currently in use (moves on failover too)
   speechThreshold: number;    // retained for API compat — no longer used (VAD removed, ADR-0009)
-  asrBackend: string;         // "whisper" | "sensevoice" | "zipformer-ko"
+  asrBackend: string;         // "whisper" | "sensevoice" | "zipformer-ko" | "gemini"
   whisperModel: string;       // "turbo" | "large" (large-v3 int8_float16)
   sensevoicePrecision: string;// "int8" | "fp32"
   captureTarget?: AudioProcess; // absent/null = system-wide loopback
@@ -206,7 +206,7 @@ interface PersistSettings {
   openrouterApiKey: string;   // legacy, ALWAYS ""; migrated into `providers` on first launch
   openrouterModel: string;    // legacy, superseded by `providers`
   speechThreshold: number;    // 0 = adaptive auto-mode (recommended)
-  asrBackend: string;         // "whisper" | "sensevoice" | "zipformer-ko"
+  asrBackend: string;         // "whisper" | "sensevoice" | "zipformer-ko" | "gemini"
   whisperModel: string;       // "turbo" | "large"
   sensevoicePrecision: string;// "int8" | "fp32"
 }

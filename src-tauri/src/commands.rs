@@ -48,7 +48,8 @@ pub fn start_captioning(
 
     // Launch asr-srv only if it is not already running.
     // On subsequent Start calls the process stays alive — no model reload needed.
-    {
+    // Gemini Live needs no local process at all (ADR-0024).
+    if asr_backend != "gemini" {
         let mut proc = proc_db.lock().map_err(|e| e.to_string())?;
         let alive = proc.0.as_mut()
             .is_some_and(|c| c.try_wait().ok().flatten().is_none());
@@ -724,6 +725,7 @@ pub fn update_settings(
             let backend = match backend.as_str() {
                 "sensevoice" => "sensevoice",
                 "zipformer-ko" => "zipformer-ko",
+                "gemini" => "gemini",
                 _ => "whisper",
             };
             if s.asr_backend != backend {

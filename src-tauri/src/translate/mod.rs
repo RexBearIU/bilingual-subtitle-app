@@ -240,6 +240,23 @@ pub fn pick_provider(app: &AppHandle, active: &AtomicUsize) -> Option<(usize, Ar
     None
 }
 
+/// A Google AI Studio key for the Gemini Live engine (ADR-0024).
+///
+/// The key that already sits on a translation provider pointing at Google's
+/// endpoint is reused, so nobody pastes the same key twice. Falls back to the
+/// environment for a setup with no such provider in the list.
+pub fn google_key(app: &AppHandle) -> Option<String> {
+    let from_list = app.try_state::<Registry>().and_then(|reg| {
+        let list = reg.0.lock().ok()?;
+        list.iter()
+            .find(|p| p.base_url.contains("generativelanguage.googleapis.com") && !p.api_key.is_empty())
+            .map(|p| p.api_key.clone())
+    });
+    from_list
+        .or_else(|| non_empty_env("GEMINI_API_KEY"))
+        .or_else(|| non_empty_env("TRANSLATE_AISTUDIO_API_KEY"))
+}
+
 /// Rebuild the live list from `settings.json` + the environment, then publish
 /// the key-free view to the UI.
 ///

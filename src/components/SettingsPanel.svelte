@@ -37,9 +37,10 @@
     await cmd.updateSettings({ subtitleOpacity: Number((e.target as HTMLInputElement).value) });
   }
   async function toggleAsr() {
-    // Cycle: Whisper → SenseVoice → Zipformer-KO → Whisper
+    // Cycle: Whisper → SenseVoice → Zipformer-KO → Gemini Live → Whisper
     const next = asrBackend === 'whisper' ? 'sensevoice'
                : asrBackend === 'sensevoice' ? 'zipformer-ko'
+               : asrBackend === 'zipformer-ko' ? 'gemini'
                : 'whisper';
     await cmd.updateSettings({ asrBackend: next });
   }
@@ -92,13 +93,20 @@
       <button class="gpu-btn"
               class:sv={asrBackend === 'sensevoice'}
               class:zip={asrBackend === 'zipformer-ko'}
+              class:gem={asrBackend === 'gemini'}
               onclick={toggleAsr}>
         {asrBackend === 'sensevoice' ? 'SenseVoice'
-          : asrBackend === 'zipformer-ko' ? 'Zipformer-KO' : 'Whisper'}
+          : asrBackend === 'zipformer-ko' ? 'Zipformer-KO'
+          : asrBackend === 'gemini' ? 'Gemini Live' : 'Whisper'}
       </button>
       <span class="val hint-inline">{asrBackend === 'sensevoice' ? '多語'
-        : asrBackend === 'zipformer-ko' ? '韓文快' : '預設'}</span>
+        : asrBackend === 'zipformer-ko' ? '韓文快'
+        : asrBackend === 'gemini' ? '雲端' : '預設'}</span>
     </div>
+
+    {#if asrBackend === 'gemini'}
+    <p class="hint">Gemini Live Translate 一次完成辨識與翻譯，不需要本地模型。音訊會傳送到 Google；使用翻譯清單中 Google AI Studio 的 API key。</p>
+    {/if}
 
     {#if asrBackend === 'whisper'}
     <div class="row sub-row">
@@ -330,6 +338,7 @@
   }
   .gpu-btn.sv    { background: #2a4a3a; border-color: #3a7a5a; color: #90e8b0; }
   .gpu-btn.zip   { background: #4a3a2a; border-color: #7a5a3a; color: #e8c090; }
+  .gpu-btn.gem   { background: #2a3a5a; border-color: #3a5a9a; color: #a0c0f0; }
   .gpu-btn.large { background: #3a2a6a; border-color: #5a4aaa; color: #c0a8ff; }
 
   .sub-row { padding-left: 28px; }
